@@ -1,0 +1,419 @@
+{
+ "removed": [
+  {
+   "problem_id": "lean_workbook_11420",
+   "match": "near",
+   "problem": "imo_1964_p2",
+   "jaccard": 0.559
+  },
+  {
+   "problem_id": "lean_workbook_1454",
+   "match": "near",
+   "problem": "algebra_amgm_sumasqdivbgeqsuma",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_15941",
+   "match": "near",
+   "problem": "induction_divisibility_3divnto3m2n",
+   "jaccard": 0.529
+  },
+  {
+   "problem_id": "lean_workbook_16318",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.506
+  },
+  {
+   "problem_id": "lean_workbook_16973",
+   "match": "near",
+   "problem": "amc12b_2002_p7",
+   "jaccard": 0.646
+  },
+  {
+   "problem_id": "lean_workbook_17389",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.676
+  },
+  {
+   "problem_id": "lean_workbook_17865",
+   "match": "near",
+   "problem": "algebra_amgm_sumasqdivbgeqsuma",
+   "jaccard": 0.507
+  },
+  {
+   "problem_id": "lean_workbook_19143",
+   "match": "near",
+   "problem": "mathd_algebra_37",
+   "jaccard": 0.571
+  },
+  {
+   "problem_id": "lean_workbook_20459",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.859
+  },
+  {
+   "problem_id": "lean_workbook_25941",
+   "match": "near",
+   "problem": "induction_sum_1oktkp1",
+   "jaccard": 0.574
+  },
+  {
+   "problem_id": "lean_workbook_2646",
+   "match": "near",
+   "problem": "algebra_amgm_sumasqdivbgeqsuma",
+   "jaccard": 0.6
+  },
+  {
+   "problem_id": "lean_workbook_27090",
+   "match": "near",
+   "problem": "imo_1979_p1",
+   "jaccard": 0.507
+  },
+  {
+   "problem_id": "lean_workbook_39550",
+   "match": "near",
+   "problem": "algebra_amgm_sumasqdivbgeqsuma",
+   "jaccard": 0.773
+  },
+  {
+   "problem_id": "lean_workbook_40140",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.629
+  },
+  {
+   "problem_id": "lean_workbook_42056",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.908
+  },
+  {
+   "problem_id": "lean_workbook_42577",
+   "match": "near",
+   "problem": "imo_2006_p3",
+   "jaccard": 0.71
+  },
+  {
+   "problem_id": "lean_workbook_4334",
+   "match": "near",
+   "problem": "mathd_numbertheory_483",
+   "jaccard": 0.582
+  },
+  {
+   "problem_id": "lean_workbook_45540",
+   "match": "near",
+   "problem": "amc12b_2020_p2",
+   "jaccard": 0.878
+  },
+  {
+   "problem_id": "lean_workbook_45778",
+   "match": "near",
+   "problem": "algebra_xmysqpymzsqpzmxsqeqxyz_xpypzp6dvdx3y3z3",
+   "jaccard": 0.703
+  },
+  {
+   "problem_id": "lean_workbook_46653",
+   "match": "near",
+   "problem": "algebra_xmysqpymzsqpzmxsqeqxyz_xpypzp6dvdx3y3z3",
+   "jaccard": 0.703
+  },
+  {
+   "problem_id": "lean_workbook_48481",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.59
+  },
+  {
+   "problem_id": "lean_workbook_49288",
+   "match": "exact",
+   "problem": "imo_1983_p6",
+   "jaccard": 1.0
+  },
+  {
+   "problem_id": "lean_workbook_52254",
+   "match": "near",
+   "problem": "algebra_xmysqpymzsqpzmxsqeqxyz_xpypzp6dvdx3y3z3",
+   "jaccard": 0.627
+  },
+  {
+   "problem_id": "lean_workbook_53239",
+   "match": "near",
+   "problem": "imo_2006_p3",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_54772",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.51
+  },
+  {
+   "problem_id": "lean_workbook_56973",
+   "match": "near",
+   "problem": "numbertheory_nckeqnm1ckpnm1ckm1",
+   "jaccard": 0.608
+  },
+  {
+   "problem_id": "lean_workbook_7540",
+   "match": "near",
+   "problem": "amc12a_2017_p2",
+   "jaccard": 0.623
+  },
+  {
+   "problem_id": "lean_workbook_plus_13812",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.908
+  },
+  {
+   "problem_id": "lean_workbook_plus_14397",
+   "match": "exact",
+   "problem": "imo_1983_p6",
+   "jaccard": 1.0
+  },
+  {
+   "problem_id": "lean_workbook_plus_15514",
+   "match": "near",
+   "problem": "induction_divisibility_3divnto3m2n",
+   "jaccard": 0.529
+  },
+  {
+   "problem_id": "lean_workbook_plus_16973",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.59
+  },
+  {
+   "problem_id": "lean_workbook_plus_17088",
+   "match": "near",
+   "problem": "mathd_algebra_246",
+   "jaccard": 0.667
+  },
+  {
+   "problem_id": "lean_workbook_plus_1842",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.676
+  },
+  {
+   "problem_id": "lean_workbook_plus_19267",
+   "match": "near",
+   "problem": "imo_1964_p2",
+   "jaccard": 0.51
+  },
+  {
+   "problem_id": "lean_workbook_plus_20156",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.535
+  },
+  {
+   "problem_id": "lean_workbook_plus_23177",
+   "match": "near",
+   "problem": "induction_sum2kp1npqsqm1",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_25449",
+   "match": "near",
+   "problem": "imo_1964_p2",
+   "jaccard": 0.646
+  },
+  {
+   "problem_id": "lean_workbook_plus_3173",
+   "match": "near",
+   "problem": "imo_2006_p3",
+   "jaccard": 0.71
+  },
+  {
+   "problem_id": "lean_workbook_plus_36616",
+   "match": "near",
+   "problem": "mathd_algebra_455",
+   "jaccard": 0.76
+  },
+  {
+   "problem_id": "lean_workbook_plus_38165",
+   "match": "near",
+   "problem": "imo_2006_p3",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_39891",
+   "match": "near",
+   "problem": "algebra_amgm_sumasqdivbgeqsuma",
+   "jaccard": 0.6
+  },
+  {
+   "problem_id": "lean_workbook_plus_42611",
+   "match": "near",
+   "problem": "amc12a_2013_p8",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_4332",
+   "match": "near",
+   "problem": "mathd_algebra_37",
+   "jaccard": 0.571
+  },
+  {
+   "problem_id": "lean_workbook_plus_44767",
+   "match": "near",
+   "problem": "mathd_algebra_51",
+   "jaccard": 0.509
+  },
+  {
+   "problem_id": "lean_workbook_plus_47587",
+   "match": "near",
+   "problem": "mathd_numbertheory_483",
+   "jaccard": 0.6
+  },
+  {
+   "problem_id": "lean_workbook_plus_49273",
+   "match": "near",
+   "problem": "algebra_xmysqpymzsqpzmxsqeqxyz_xpypzp6dvdx3y3z3",
+   "jaccard": 0.703
+  },
+  {
+   "problem_id": "lean_workbook_plus_49540",
+   "match": "near",
+   "problem": "algebra_apb4leq8ta4pb4",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_51504",
+   "match": "near",
+   "problem": "amc12b_2020_p2",
+   "jaccard": 0.878
+  },
+  {
+   "problem_id": "lean_workbook_plus_52453",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.859
+  },
+  {
+   "problem_id": "lean_workbook_plus_59721",
+   "match": "near",
+   "problem": "algebra_xmysqpymzsqpzmxsqeqxyz_xpypzp6dvdx3y3z3",
+   "jaccard": 0.703
+  },
+  {
+   "problem_id": "lean_workbook_plus_59890",
+   "match": "near",
+   "problem": "aime_1991_p1",
+   "jaccard": 0.63
+  },
+  {
+   "problem_id": "lean_workbook_plus_60631",
+   "match": "near",
+   "problem": "imo_1964_p2",
+   "jaccard": 0.559
+  },
+  {
+   "problem_id": "lean_workbook_plus_61807",
+   "match": "near",
+   "problem": "mathd_algebra_43",
+   "jaccard": 0.565
+  },
+  {
+   "problem_id": "lean_workbook_plus_63485",
+   "match": "near",
+   "problem": "amc12b_2002_p7",
+   "jaccard": 0.646
+  },
+  {
+   "problem_id": "lean_workbook_plus_68685",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.534
+  },
+  {
+   "problem_id": "lean_workbook_plus_69144",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.699
+  },
+  {
+   "problem_id": "lean_workbook_plus_71074",
+   "match": "near",
+   "problem": "aime_1990_p15",
+   "jaccard": 0.908
+  },
+  {
+   "problem_id": "lean_workbook_plus_72135",
+   "match": "near",
+   "problem": "algebra_9onxpypzleqsum2onxpy",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_72895",
+   "match": "near",
+   "problem": "amc12a_2017_p2",
+   "jaccard": 0.623
+  },
+  {
+   "problem_id": "lean_workbook_plus_73310",
+   "match": "near",
+   "problem": "imo_1983_p6",
+   "jaccard": 0.55
+  },
+  {
+   "problem_id": "lean_workbook_plus_76401",
+   "match": "exact",
+   "problem": "amc12_2001_p2",
+   "jaccard": 1.0
+  },
+  {
+   "problem_id": "lean_workbook_plus_77070",
+   "match": "near",
+   "problem": "mathd_numbertheory_483",
+   "jaccard": 0.531
+  },
+  {
+   "problem_id": "lean_workbook_plus_78746",
+   "match": "near",
+   "problem": "imo_2006_p3",
+   "jaccard": 0.552
+  },
+  {
+   "problem_id": "lean_workbook_plus_80981",
+   "match": "near",
+   "problem": "mathd_numbertheory_483",
+   "jaccard": 0.679
+  },
+  {
+   "problem_id": "lean_workbook_plus_81473",
+   "match": "near",
+   "problem": "induction_sum_1oktkp1",
+   "jaccard": 0.574
+  },
+  {
+   "problem_id": "lean_workbook_plus_82598",
+   "match": "near",
+   "problem": "induction_sum2kp1npqsqm1",
+   "jaccard": 0.5
+  },
+  {
+   "problem_id": "lean_workbook_plus_8360",
+   "match": "near",
+   "problem": "mathd_numbertheory_483",
+   "jaccard": 0.582
+  },
+  {
+   "problem_id": "lean_workbook_plus_9909",
+   "match": "near",
+   "problem": "induction_divisibility_9div10tonm1",
+   "jaccard": 0.5
+  }
+ ],
+ "too_long": [
+  {
+   "problem_id": "lean_workbook_plus_43987",
+   "tokens": 4209
+  }
+ ],
+ "unparsed": []
+}

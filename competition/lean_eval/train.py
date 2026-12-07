@@ -13,7 +13,7 @@ RECIPE = "examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml"
 ROOT = "/mnt/halo"
 # `.parent` three times, not `parents[2]`: the container imports this file from /root, which has no such parent.
 REPOSITORY = Path(__file__).resolve().parent.parent.parent
-TIMEOUT_SECONDS = 45 * 60
+TIMEOUT_SECONDS = 100 * 60
 MEMORY_SAMPLE_SECONDS = 5
 
 app = modal.App("halo-lean-train")

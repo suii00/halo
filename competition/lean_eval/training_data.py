@@ -2,7 +2,8 @@
 miniF2F problem of either split exactly or nearly.
 
 `python competition/lean_eval/training_data.py --out <dir>` writes `train.jsonl`, one chat per proof, and
-`removed.json`, each proof left out with the problem it matched. Needs `pyarrow`.
+`removed.json`, each proof left out with the problem it matched or its token count: a chat longer than
+`--max-tokens` under the model's chat template is left out whole, never cut. Needs `pyarrow` and `transformers`.
 """
 
 import argparse
@@ -22,6 +23,7 @@ from proof_text import (
     split_at_proof,
     statement_ngrams,
 )
+from transformers import AutoTokenizer
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,8 @@ def find_eval_match(statement: str, problems: list[dict]) -> dict | None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--tokenizer", default="google/gemma-4-26B-A4B-it")
+    parser.add_argument("--max-tokens", type=int, default=4096)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -65,7 +69,8 @@ def main() -> None:
         problem["normalized"] = normalize_statement(problem["formal_statement"])
         problem["ngrams"] = statement_ngrams(problem["formal_statement"])
 
-    rows, removed, unparsed = [], [], []
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer)
+    rows, removed, too_long, unparsed = [], [], [], []
     for proof in pq.read_table(io.BytesIO(fetch(PROOFS_URL))).to_pylist():
         parts = split_at_proof(proof["full_proof"], proof["problem_id"])
         if parts is None:
@@ -77,27 +82,31 @@ def main() -> None:
             removed.append({"problem_id": proof["problem_id"], **match})
             continue
         code = preamble + statement
-        rows.append(
-            {
-                "problem_id": proof["problem_id"],
-                "messages": [
-                    {"role": "user", "content": build_prompt(code)},
-                    {"role": "assistant", "content": build_answer(code, tactics)},
-                ],
-            }
-        )
+        messages = [
+            {"role": "user", "content": build_prompt(code)},
+            {"role": "assistant", "content": build_answer(code, tactics)},
+        ]
+        tokens = len(tokenizer.apply_chat_template(messages, tokenize=True, return_dict=True)["input_ids"])
+        if tokens > args.max_tokens:
+            too_long.append({"problem_id": proof["problem_id"], "tokens": tokens})
+            continue
+        rows.append({"problem_id": proof["problem_id"], "messages": messages})
 
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "train.jsonl").open("w") as handle:
         handle.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
-    (args.out / "removed.json").write_text(json.dumps({"removed": removed, "unparsed": unparsed}, indent=1))
+    (args.out / "removed.json").write_text(
+        json.dumps({"removed": removed, "too_long": too_long, "unparsed": unparsed}, indent=1)
+    )
     exact = sum(entry["match"] == "exact" for entry in removed)
     logger.info(
-        "kept %d, removed %d exact and %d near (jaccard >= %.2f), unparsed %d -> %s",
+        "kept %d, removed %d exact and %d near (jaccard >= %.2f), %d over %d tokens, unparsed %d -> %s",
         len(rows),
         exact,
         len(removed) - exact,
         NEAR_DUPLICATE_JACCARD,
+        len(too_long),
+        args.max_tokens,
         len(unparsed),
         args.out,
     )
