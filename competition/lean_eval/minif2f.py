@@ -1,8 +1,8 @@
 """Scores a model on miniF2F in Lean 4: one whole proof per problem, checked by Lean, reported as pass@1.
 
-Runs on Modal: `modal run competition/lean_eval/minif2f.py --model <hub id or volume path> --split valid`.
-Generation uses Halo's vLLM image on one H100; each proof is checked in a container holding Lean and
-Mathlib at the commit DeepSeek-Prover-V1.5 pins, which the problem file is written for.
+Runs on Modal: `modal run competition/lean_eval/minif2f.py::main --model <hub id or volume path> --out <file>`.
+Halo's vLLM image generates on one H100, loading the model once for every seed; each proof is checked in a
+container holding Lean and Mathlib at the commit DeepSeek-Prover-V1.5 pins, which the problems are written for.
 """
 
 import json
@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 import modal
+from proof_text import build_prompt, extract_proof
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ PROBLEMS_URL = (
 # Lean's kernel axioms. Anything else (sorryAx, a declared axiom, native_decide's ofReduceBool) fails a proof.
 ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
 CHECK_TIMEOUT_SECONDS = 300
-MAX_PROOF_TOKENS = 2048
+MAX_PROOF_TOKENS = 4096
 MAX_MODEL_LENGTH = 8192
 TEMPERATURE = 1.0
 TOP_P = 0.95
@@ -61,6 +62,7 @@ lean_image = (
         f" && git fetch -q --depth 1 origin {MATHLIB_COMMIT} && git checkout -q FETCH_HEAD",
     )
     .run_function(build_mathlib, cpu=32, memory=65536, timeout=3 * 3600)
+    .add_local_python_source("proof_text")
 )
 
 vllm_image = (
@@ -72,39 +74,11 @@ vllm_image = (
     .entrypoint([])
     .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
     .env({"VLLM_SERVER_DEV_MODE": "0", "HF_HOME": f"{CACHE_DIR}/hf"})
+    .add_local_python_source("proof_text")
 )
 
 with vllm_image.imports():
     from vllm import LLM, SamplingParams
-
-
-def build_prompt(problem: dict) -> str:
-    code = problem["header"] + problem["informal_prefix"] + problem["formal_statement"]
-    return (
-        "Complete the following Lean 4 code. It is checked with Lean 4.9.0 and Mathlib. "
-        "Answer with the complete code in one ```lean4 block.\n\n"
-        f"```lean4\n{code}```"
-    )
-
-
-def extract_proof(completion: str, problem: dict) -> str:
-    """The tactic block that follows the problem's `:= by`, taken from the last code block of `completion`.
-
-    The statement itself always comes from the problem, so a completion that restates the theorem
-    differently cannot change what is proved.
-    """
-    blocks = re.findall(r"```(?:lean4?|Lean4?)?[ \t]*\n(.*?)(?:```|\Z)", completion, flags=re.DOTALL)
-    code = blocks[-1] if blocks else completion
-    restated = re.search(rf"\b(?:theorem|lemma)\s+{re.escape(problem['name'])}\b", code)
-    if restated:
-        after = code[restated.end() :]
-        opening = re.search(r":=\s*by\b[ \t]*\n?", after)
-        code = after[opening.end() :] if opening else ""
-    lines = code.rstrip().splitlines()
-    first = next((line for line in lines if line.strip()), "")
-    if first and not first[0].isspace():
-        lines = ["  " + line for line in lines]
-    return "\n".join(lines) + "\n"
 
 
 def build_lean_file(problem: dict, proof: str) -> str:
@@ -145,13 +119,16 @@ def check_proof(problem: dict, proof: str) -> dict:
     return {"name": problem["name"], "passed": passed, "reason": reason, "output": output[-2000:]}
 
 
-@app.function(image=vllm_image, gpu="H100", volumes={CACHE_DIR: cache}, timeout=3600)
-def generate(model: str, prompts: list[str], seed: int) -> list[str]:
-    engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seed)
-    cache.commit()
-    sampling = SamplingParams(temperature=TEMPERATURE, top_p=TOP_P, max_tokens=MAX_PROOF_TOKENS, seed=seed)
+@app.function(image=vllm_image, gpu="H100", volumes={CACHE_DIR: cache}, timeout=2 * 3600)
+def generate(model: str, prompts: list[str], seeds: list[int]) -> list[list[str]]:
+    """One completion per prompt for each seed, in the order of `seeds`."""
+    engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seeds[0])
     conversations = [[{"role": "user", "content": prompt}] for prompt in prompts]
-    return [output.outputs[0].text for output in engine.chat(conversations, sampling)]
+    completions = []
+    for seed in seeds:
+        sampling = SamplingParams(temperature=TEMPERATURE, top_p=TOP_P, max_tokens=MAX_PROOF_TOKENS, seed=seed)
+        completions.append([output.outputs[0].text for output in engine.chat(conversations, sampling)])
+    return completions
 
 
 def load_problems(split: str, limit: int) -> list[dict]:
@@ -167,37 +144,44 @@ def load_problems(split: str, limit: int) -> list[dict]:
 
 
 @app.local_entrypoint()
-def main(model: str, out: str, split: str = "valid", limit: int = 0, seed: int = 0) -> None:
+def main(model: str, out: str, split: str = "test", seeds: str = "0,1,2", limit: int = 0) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    seed_list = [int(seed) for seed in seeds.split(",")]
     problems = load_problems(split, limit)
-    completions = generate.remote(model, [build_prompt(problem) for problem in problems], seed)
-    proofs = [extract_proof(completion, problem) for completion, problem in zip(completions, problems, strict=True)]
-    verdicts = list(check_proof.starmap(zip(problems, proofs, strict=True)))
-    passed = sum(verdict["passed"] for verdict in verdicts)
+    prompts = [
+        build_prompt(problem["header"] + problem["informal_prefix"] + problem["formal_statement"])
+        for problem in problems
+    ]
+    completions = generate.remote(model, prompts, seed_list)
+    proofs = [
+        [extract_proof(text, problem["name"]) for text, problem in zip(row, problems, strict=True)]
+        for row in completions
+    ]
+    checks = [(problem, proof) for row in proofs for problem, proof in zip(problems, row, strict=True)]
+    verdicts = iter(list(check_proof.starmap(checks)))
+    runs = []
+    for seed, texts, seed_proofs in zip(seed_list, completions, proofs, strict=True):
+        rows = [
+            {**next(verdicts), "completion": text, "proof": proof}
+            for text, proof in zip(texts, seed_proofs, strict=True)
+        ]
+        passed = sum(row["passed"] for row in rows)
+        runs.append({"seed": seed, "passed": passed, "pass_at_1": passed / len(problems), "rows": rows})
+        logger.info("seed %d: pass@1 %d/%d = %.4f", seed, passed, len(problems), passed / len(problems))
+    mean = sum(run["pass_at_1"] for run in runs) / len(runs)
     report = {
         "model": model,
         "split": split,
-        "seed": seed,
         "problems": len(problems),
-        "passed": passed,
-        "pass_at_1": passed / len(problems),
-        "rows": [
-            {**verdict, "completion": completion, "proof": proof}
-            for verdict, completion, proof in zip(verdicts, completions, proofs, strict=True)
-        ],
+        "max_tokens": MAX_PROOF_TOKENS,
+        "temperature": TEMPERATURE,
+        "top_p": TOP_P,
+        "mean_pass_at_1": mean,
+        "runs": runs,
     }
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(report, indent=2, ensure_ascii=False))
-    logger.info(
-        "pass@1 %d/%d = %.3f (%s, %s, seed %d) -> %s",
-        passed,
-        len(problems),
-        report["pass_at_1"],
-        model,
-        split,
-        seed,
-        out,
-    )
+    logger.info("mean pass@1 %.4f over seeds %s (%s, %s) -> %s", mean, seeds, model, split, out)
 
 
 @app.local_entrypoint()
