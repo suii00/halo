@@ -1,6 +1,7 @@
 """Scores a model on miniF2F in Lean 4: one whole proof per problem, checked by Lean, reported as pass@1.
 
-Runs on Modal: `modal run competition/lean_eval/minif2f.py::main --model <hub id or volume path> --out <file>`.
+Runs on Modal: `modal run competition/lean_eval/minif2f.py::main --model <hub id> --out <file>`, with
+`--adapter <path on the halo-lean Volume>` to score a LoRA checkpoint served beside that base.
 Halo's vLLM image generates on one H100, loading the model once for every seed; each proof is checked in a
 container holding Lean and Mathlib at the commit DeepSeek-Prover-V1.5 pins, which the problems are written for.
 """
@@ -30,6 +31,7 @@ ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
 CHECK_TIMEOUT_SECONDS = 300
 MAX_PROOF_TOKENS = 4096
 MAX_MODEL_LENGTH = 8192
+MAX_LORA_RANK = 64
 TEMPERATURE = 1.0
 TOP_P = 0.95
 
@@ -79,6 +81,7 @@ vllm_image = (
 
 with vllm_image.imports():
     from vllm import LLM, SamplingParams
+    from vllm.lora.request import LoRARequest
 
 
 def build_lean_file(problem: dict, proof: str) -> str:
@@ -120,14 +123,19 @@ def check_proof(problem: dict, proof: str) -> dict:
 
 
 @app.function(image=vllm_image, gpu="H100", volumes={CACHE_DIR: cache}, timeout=2 * 3600)
-def generate(model: str, prompts: list[str], seeds: list[int]) -> list[list[str]]:
-    """One completion per prompt for each seed, in the order of `seeds`."""
-    engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seeds[0])
+def generate(model: str, adapter: str, prompts: list[str], seeds: list[int]) -> list[list[str]]:
+    """One completion per prompt for each seed, in the order of `seeds`; `adapter` is a path under the
+    Volume, or empty for the base model."""
+    lora = {"enable_lora": True, "max_lora_rank": MAX_LORA_RANK} if adapter else {}
+    engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seeds[0], **lora)
+    request = LoRARequest("adapter", 1, f"{CACHE_DIR}/{adapter}") if adapter else None
     conversations = [[{"role": "user", "content": prompt}] for prompt in prompts]
     completions = []
     for seed in seeds:
         sampling = SamplingParams(temperature=TEMPERATURE, top_p=TOP_P, max_tokens=MAX_PROOF_TOKENS, seed=seed)
-        completions.append([output.outputs[0].text for output in engine.chat(conversations, sampling)])
+        completions.append(
+            [output.outputs[0].text for output in engine.chat(conversations, sampling, lora_request=request)]
+        )
     return completions
 
 
@@ -144,7 +152,7 @@ def load_problems(split: str, limit: int) -> list[dict]:
 
 
 @app.local_entrypoint()
-def main(model: str, out: str, split: str = "test", seeds: str = "0,1,2", limit: int = 0) -> None:
+def main(model: str, out: str, adapter: str = "", split: str = "test", seeds: str = "0,1,2", limit: int = 0) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     seed_list = [int(seed) for seed in seeds.split(",")]
     problems = load_problems(split, limit)
@@ -152,7 +160,7 @@ def main(model: str, out: str, split: str = "test", seeds: str = "0,1,2", limit:
         build_prompt(problem["header"] + problem["informal_prefix"] + problem["formal_statement"])
         for problem in problems
     ]
-    completions = generate.remote(model, prompts, seed_list)
+    completions = generate.remote(model, adapter, prompts, seed_list)
     proofs = [
         [extract_proof(text, problem["name"]) for text, problem in zip(row, problems, strict=True)]
         for row in completions
@@ -171,6 +179,7 @@ def main(model: str, out: str, split: str = "test", seeds: str = "0,1,2", limit:
     mean = sum(run["pass_at_1"] for run in runs) / len(runs)
     report = {
         "model": model,
+        "adapter": adapter,
         "split": split,
         "problems": len(problems),
         "max_tokens": MAX_PROOF_TOKENS,
