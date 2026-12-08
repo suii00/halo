@@ -26,7 +26,7 @@ miniF2F, one proof per problem, mean pass@1 over sampling seeds 0, 1 and 2. A pr
 
 | Model | valid (244) | test (244) |
 |---|---|---|
-| Base model | not measured | 0.0792 (20, 20, 18 proofs) |
+| Base model | 0.0833 (22, 23, 16) | 0.0792 (20, 20, 18 proofs) |
 | One epoch | 0.2322 (58, 56, 56) | 0.2309 (59, 58, 52) |
 | Two epochs, this adapter | 0.2500 (58, 63, 62) | 0.2322 (59, 55, 56) |
 

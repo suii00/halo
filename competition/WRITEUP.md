@@ -13,6 +13,12 @@ keep using. A proof is either accepted by the checker or not, which makes the ga
 inflate. The model is a compact one, with about 4B active parameters, but it let me bring post-training and this
 interest together.
 
+## Artifacts
+
+- Adapter: https://huggingface.co/ankounabe114/gemma-4-26b-a4b-lean4-lora
+- Training data: https://huggingface.co/datasets/ankounabe114/lean-workbook-proofs-minif2f-filtered
+- Code: the recipe `examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml` and `competition/lean_eval/`
+
 ## Method
 
 **Data.** The training proofs come from Goedel-LM/Lean-workbook-proofs (29,750 proofs). They are written for
@@ -45,13 +51,14 @@ Mean pass@1 over 3 sampling seeds, 244 problems per split. The numbers in bracke
 
 | Model | valid | test |
 |---|---|---|
-| Base model | not measured | 0.0792 (20, 20, 18) |
+| Base model | 0.0833 (22, 23, 16) | 0.0792 (20, 20, 18) |
 | One epoch | 0.2322 (58, 56, 56) | 0.2309 (59, 58, 52) |
 | Two epochs, submitted | 0.2500 (58, 63, 62) | 0.2322 (59, 55, 56) |
 
 On test, the base model proves 31 problems at one seed or more and the submitted adapter 83; at all three
-seeds, 11 and 31. With the base model about 10 answers per seed fail on a forbidden axiom. With the adapter none
-do, and the failures are Lean errors in the proof.
+seeds, 11 and 31. (The one-epoch checkpoint also proves 83 at one seed or more, and 32 at all three.) With the
+base model 10, 9 and 13 answers at the three seeds fail on a forbidden axiom. With the adapter none do: its
+failures are Lean errors in the proof, and one timeout.
 
 The second epoch added 13 proofs in 732 on valid and 1 on test. Its gain did not carry over to test.
 
@@ -72,7 +79,9 @@ in its image, because the Mathlib cache no longer holds the 2024 commit.
 ## Third-party materials
 
 - Model: `google/gemma-4-26B-A4B-it`, revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, Apache-2.0.
-- Training proofs: `Goedel-LM/Lean-workbook-proofs`, revision `b731852af8d8ab11498fda27bce9020738c01c59`.
+- Training proofs: `Goedel-LM/Lean-workbook-proofs`, revision `b731852af8d8ab11498fda27bce9020738c01c59`. Its
+  card states no license. Its authors release it through the Goedel-Prover repository, which is MIT, and the
+  statements come from Lean Workbook, which is Apache-2.0. The filtered rows are published as MIT.
 - Eval problems: the miniF2F file of DeepSeek-Prover-V1.5, commit `2c4ba9119eef74d0d611f494261b2c5bae98c69a`.
 - Checker: Lean v4.9.0-rc1 and Mathlib at commit `2f65ba7f1a9144b20c8e7358513548e317d26de1`.
 - Serving: vLLM 0.32.0 in Halo's image `halo:vllm-0.32.0-1.3.0`. Training: `halo:hopper-1.3.0`.
@@ -81,13 +90,12 @@ in its image, because the Mathlib cache no longer holds the 2024 commit.
 
 Modal ran everything: both training runs on one H100, every generation job with vLLM on one H100, and the
 Lean checks in CPU containers (732 checks per eval). A Modal Volume holds the model weights, the training
-rows and the checkpoints. The whole project, trial runs and evals included, used $18.21 of Modal credits.
+rows and the checkpoints. The whole project, trial runs and evals included, used $19.10 of Modal credits.
 
 ## Limits
 
 - One training run and one training seed.
 - Whole-proof pass@1 with no search, no retries and no feedback from Lean.
-- The base model was not scored on valid.
 - The duplicate filter compares statements as text, so a reworded miniF2F problem would pass it.
 - The second epoch is a warm restart, which differs from an uninterrupted two-epoch run.
 
