@@ -1,0 +1,94 @@
+# Gemma 4 26B-A4B writes Lean 4 proofs
+
+Draft of the writeup for the Halo Competition, track `ft-gemma`. Team lead: @suii00
+
+## What this is
+
+A LoRA adapter for `google/gemma-4-26B-A4B-it` that writes a whole Lean 4 proof for a theorem statement, trained
+with Halo SFT on one H100. On miniF2F test the share of problems proved at the first attempt goes from 0.079 to
+0.232. Every proof is checked by Lean, so the score does not depend on a judge model or on string matching.
+
+Why this task: a proof is either accepted by the checker or not, which makes the gain easy to measure and hard to
+inflate.
+
+## Method
+
+**Data.** The training proofs come from Goedel-LM/Lean-workbook-proofs (29,750 proofs). They are written for
+the Lean and Mathlib versions the eval uses: of 50 sampled proofs, 49 passed the eval's checker and 1 timed out.
+A proof is left out when its statement matches a miniF2F problem of either split: 3 match exactly after
+normalization, and 65 reach a Jaccard similarity of 0.5 over token 3-grams. One chat over 4,096 tokens is left
+out whole. That leaves 29,681 chats. Each has the Lean file up to `:= by` in the user turn and the complete
+file in the assistant turn.
+
+**Training.** Halo's `halo launch sft` with the recipe
+`examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml`: LoRA of rank 64 (alpha 128) on the attention
+projections of the language model, learning rate 1e-4 with a cosine schedule, rows packed to 4,096 tokens,
+batch size 1 with 4 accumulation steps, seed 42. The model's experts stay frozen. One epoch is 1,447 steps
+and took 3,445 s on one H100, at 57.25 GB of peak allocated memory. The second epoch is a warm restart from
+the first epoch's last checkpoint, with a fresh optimizer, and took 2,905 s.
+
+**Eval.** One completion per problem at temperature 1.0, top_p 0.95 and max_tokens 4096, with vLLM 0.32.0
+serving the adapter beside the base model. The prompt is the same for the base model and the adapter. The
+tactic block is taken from the answer and placed under the problem file's own statement, so an answer that
+restates the theorem differently cannot change what is proved. Lean v4.9.0-rc1 with Mathlib `2f65ba7` checks
+the file with a 300 s limit, and the theorem must depend on `propext`, `Classical.choice` and `Quot.sound`
+alone, which fails `sorry` and `native_decide`. Each model is scored at sampling seeds 0, 1 and 2.
+
+**Choosing the checkpoint.** The one-epoch and the two-epoch checkpoint were compared on miniF2F valid. The
+two-epoch one scored higher there, so it is the one submitted. Test was not used for the choice.
+
+## Results
+
+Mean pass@1 over 3 sampling seeds, 244 problems per split. The numbers in brackets are proofs accepted per seed.
+
+| Model | valid | test |
+|---|---|---|
+| Base model | not measured | 0.0792 (20, 20, 18) |
+| One epoch | 0.2322 (58, 56, 56) | 0.2309 (59, 58, 52) |
+| Two epochs, submitted | 0.2500 (58, 63, 62) | 0.2322 (59, 55, 56) |
+
+On test, the base model proves 31 problems at one seed or more and the submitted adapter 83; at all three
+seeds, 11 and 31. With the base model about 10 answers per seed fail on a forbidden axiom. With the adapter none
+do, and the failures are Lean errors in the proof.
+
+The second epoch added 13 proofs in 732 on valid and 1 on test. Its gain did not carry over to test.
+
+## How to reproduce
+
+The commands run on Modal with one H100 and need a Modal account.
+
+```bash
+modal run competition/lean_eval/train.py --run epoch1
+modal run competition/lean_eval/train.py --run epoch2 --resume checkpoints/epoch1/checkpoint-1447 --epochs 2
+modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --out base.json
+modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out tuned.json
+```
+
+`competition/lean_eval/training_data.py` rebuilds the training rows. The first eval builds Mathlib from source
+in its image, because the Mathlib cache no longer holds the 2024 commit.
+
+## Third-party materials
+
+- Model: `google/gemma-4-26B-A4B-it`, revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, Apache-2.0.
+- Training proofs: `Goedel-LM/Lean-workbook-proofs`, revision `b731852af8d8ab11498fda27bce9020738c01c59`.
+- Eval problems: the miniF2F file of DeepSeek-Prover-V1.5, commit `2c4ba9119eef74d0d611f494261b2c5bae98c69a`.
+- Checker: Lean v4.9.0-rc1 and Mathlib at commit `2f65ba7f1a9144b20c8e7358513548e317d26de1`.
+- Serving: vLLM 0.32.0 in Halo's image `halo:vllm-0.32.0-1.3.0`. Training: `halo:hopper-1.3.0`.
+
+## Platforms used
+
+Modal ran everything: both training runs on one H100, every generation job with vLLM on one H100, and the
+Lean checks in CPU containers (732 checks per eval). A Modal Volume holds the model weights, the training
+rows and the checkpoints. The whole project, trial runs and evals included, used $18.21 of Modal credits.
+
+## Limits
+
+- One training run and one training seed.
+- Whole-proof pass@1 with no search, no retries and no feedback from Lean.
+- The base model was not scored on valid.
+- The duplicate filter compares statements as text, so a reworded miniF2F problem would pass it.
+- The second epoch is a warm restart, which differs from an uninterrupted two-epoch run.
+
+## Agents
+
+Claude Code (claude-fable-5-2) wrote the code and ran the jobs under the participant's direction.

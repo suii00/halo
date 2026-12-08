@@ -54,7 +54,7 @@ base_commit: "4a6c0a60420262c1da8de11b32277a0d1bc1581b"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
+  command: "modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json"       # ONE command that reproduces your result
   config: "examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: "H100"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
@@ -109,14 +109,14 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "ankounabe114/gemma-4-26b-a4b-lean4-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml"            # path of the Halo config you trained with
   command: "modal run competition/lean_eval/train.py --run epoch1 && modal run competition/lean_eval/train.py --run epoch2 --resume checkpoints/epoch1/checkpoint-1447 --epochs 2"           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
+  dataset: "https://huggingface.co/datasets/ankounabe114/lean-workbook-proofs-minif2f-filtered"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "competition/lean_eval/training_data.py"      # path of the code that generated it
   generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: "modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch2/checkpoint-2894 --out results.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_command: "modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-Prover-V1.5/2c4ba9119eef74d0d611f494261b2c5bae98c69a/datasets/minif2f.jsonl"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
@@ -165,7 +165,7 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
 artifacts: ["competition/lean_eval/results"]       # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
 notes: "Checkpoint choice, on miniF2F valid (244 problems, sampling seeds 0, 1, 2, the same eval settings): mean pass@1 0.23224 after one epoch (58, 56 and 56 proofs) and 0.25000 after two (58, 63 and 62). On test the two checkpoints score 0.23087 and 0.23224. The second epoch continues the first run from its last checkpoint with a fresh optimizer: the checkpoint holds the adapter and the LR schedule, not the optimizer state, so the learning rate follows the two-epoch cosine from 5e-5 down. The base model was not scored on valid."           # free form: anything else the judges should know
-limitations: "One training run; two checkpoints scored, and on test they differ by one proof in 732, so the second epoch's gain on valid did not carry over. The second epoch is a warm restart, not an uninterrupted two-epoch run. The eval is whole-proof pass@1 with no search and no retries. The training and eval commands run on Modal and read a Modal Volume, so they do not yet run from a clean checkout: run.command, finetune.checkpoint and finetune.dataset stay empty until the adapter and the dataset are on HuggingFace. Of the training proofs, 50 sampled ones were checked in the eval's Lean environment (49 passed, 1 timed out); the rest were not rechecked."     # free form: where it does not help, what it costs, what you did not test
+limitations: "One training run; two checkpoints scored, and on test they differ by one proof in 732, so the second epoch's gain on valid did not carry over. The second epoch is a warm restart, not an uninterrupted two-epoch run. The eval is whole-proof pass@1 with no search and no retries. run.command and the eval command need a Modal account and the modal client: generation runs in Halo's vLLM image and each proof is checked in a separate container with Lean and Mathlib, which the Halo image does not hold, so neither runs inside the Halo image alone. The first run builds Mathlib from source in that container's image. run.minutes is empty because the full eval was not timed. The training command reads its rows from a Modal Volume; the same rows are in finetune.dataset. Of the training proofs, 50 sampled ones were checked in the eval's Lean environment (49 passed, 1 timed out); the rest were not rechecked."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

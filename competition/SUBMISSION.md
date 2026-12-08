@@ -38,14 +38,13 @@ Mathlib 2f65ba7 accepts it within 300 s. The training seed is 42.
 
 ## How to reproduce
 
-`run.command` is still empty. Training and eval run on Modal and read a Modal Volume, so neither runs from a
-clean checkout until the adapter and the dataset are on HuggingFace. Both need 1 GPU and were measured on
-H100. The commands as they ran:
+The adapter is `ankounabe114/gemma-4-26b-a4b-lean4-lora` on HuggingFace and the training rows are the dataset
+`ankounabe114/lean-workbook-proofs-minif2f-filtered`. `run.command` scores the adapter on miniF2F test at
+seeds 0, 1 and 2; without `--adapter` it scores the base model. It needs 1 GPU, was measured on H100, and runs
+on Modal: the proofs are checked in a container with Lean and Mathlib, which the Halo image does not hold.
 
 ```bash
-modal run competition/lean_eval/train.py --run epoch1
-modal run competition/lean_eval/train.py --run epoch2 --resume checkpoints/epoch1/checkpoint-1447 --epochs 2
-modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch2/checkpoint-2894 --out results.json
+modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
 ```
 
 ## What it builds on
