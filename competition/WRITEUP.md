@@ -8,8 +8,10 @@ A LoRA adapter for `google/gemma-4-26B-A4B-it` that writes a whole Lean 4 proof 
 with Halo SFT on one H100. On miniF2F test the share of problems proved at the first attempt goes from 0.079 to
 0.232. Every proof is checked by Lean, so the score does not depend on a judge model or on string matching.
 
-Why this task: a proof is either accepted by the checker or not, which makes the gain easy to measure and hard to
-inflate.
+Why this task: I have long wanted to check the Lean code that AI models write, so I picked a topic I expect to
+keep using. A proof is either accepted by the checker or not, which makes the gain easy to measure and hard to
+inflate. The model is a compact one, with about 4B active parameters, but it let me bring post-training and this
+interest together.
 
 ## Method
 
