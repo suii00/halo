@@ -16,9 +16,9 @@ tags:
 # Gemma 4 26B-A4B, Lean 4 whole-proof LoRA
 
 A LoRA adapter that teaches [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
-to write a whole Lean 4 proof for a given theorem statement. It was trained with
-[Halo](https://github.com/whitecircle/halo) for the Halo Competition (track `ft-gemma`). The adapter follows
-the base model's license, Apache-2.0.
+to write a whole Lean 4 proof for a given theorem statement. It was made for the WhiteCircle Halo competition,
+trained with [Halo](https://github.com/whitecircle/halo) (track `ft-gemma`). The writeup is at
+https://huggingface.co/spaces/ankounabe114/gemma4-lean4-halo-writeup. The adapter follows the base model's license, Apache-2.0.
 
 ## Results
 

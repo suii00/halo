@@ -1,5 +1,5 @@
 ---
-license: mit
+license: apache-2.0
 task_categories:
 - text-generation
 language:
@@ -22,12 +22,14 @@ configs:
 29,681 Lean 4 proofs from [Goedel-LM/Lean-workbook-proofs](https://huggingface.co/datasets/Goedel-LM/Lean-workbook-proofs)
 (revision `b731852af8d8ab11498fda27bce9020738c01c59`, 29,750 proofs), each written as one chat: the user turn
 holds the Lean file up to the theorem's `:= by`, and the assistant turn holds the complete file. It is the
-training set of [ankounabe114/gemma-4-26b-a4b-lean4-lora](https://huggingface.co/ankounabe114/gemma-4-26b-a4b-lean4-lora).
+training set of [ankounabe114/gemma-4-26b-a4b-lean4-lora](https://huggingface.co/ankounabe114/gemma-4-26b-a4b-lean4-lora),
+made for the WhiteCircle Halo competition, trained with Halo. The writeup is at
+https://huggingface.co/spaces/ankounabe114/gemma4-lean4-halo-writeup.
 
 ## Source and license
 
-These rows are released under the MIT License, following the source. The source dataset's own card states no
-license. Its authors release it through the [Goedel-Prover repository](https://github.com/Goedel-LM/Goedel-Prover),
+These rows, with the chat wrapping and the filtering, are released under Apache-2.0. The source proofs carry
+the MIT License of their authors' repository: the source dataset's own card states no license. Its authors release it through the [Goedel-Prover repository](https://github.com/Goedel-LM/Goedel-Prover),
 which is under the MIT License and lists the dataset among its releases. The theorem statements come from Lean
 Workbook, which is Apache-2.0. If you reuse the rows, credit Goedel-LM/Lean-workbook-proofs.
 

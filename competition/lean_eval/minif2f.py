@@ -8,34 +8,16 @@ container holding Lean and Mathlib at the commit DeepSeek-Prover-V1.5 pins, whic
 
 import json
 import logging
-import random
-import re
 import subprocess
-import tempfile
-import urllib.request
 from pathlib import Path
 
+import generation
 import modal
-from proof_text import build_prompt, extract_proof
+import scoring
+from scoring import LEAN_TOOLCHAIN, MATHLIB_COMMIT, MATHLIB_DIR
 
 logger = logging.getLogger(__name__)
 
-LEAN_TOOLCHAIN = "leanprover/lean4:v4.9.0-rc1"
-MATHLIB_COMMIT = "2f65ba7f1a9144b20c8e7358513548e317d26de1"
-PROBLEMS_URL = (
-    "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-Prover-V1.5/"
-    "2c4ba9119eef74d0d611f494261b2c5bae98c69a/datasets/minif2f.jsonl"
-)
-# Lean's kernel axioms. Anything else (sorryAx, a declared axiom, native_decide's ofReduceBool) fails a proof.
-ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
-CHECK_TIMEOUT_SECONDS = 300
-MAX_PROOF_TOKENS = 4096
-MAX_MODEL_LENGTH = 8192
-MAX_LORA_RANK = 64
-TEMPERATURE = 1.0
-TOP_P = 0.95
-
-MATHLIB_DIR = "/lean/mathlib4"
 CACHE_DIR = "/cache"
 
 app = modal.App("halo-lean-eval")
@@ -64,7 +46,7 @@ lean_image = (
         f" && git fetch -q --depth 1 origin {MATHLIB_COMMIT} && git checkout -q FETCH_HEAD",
     )
     .run_function(build_mathlib, cpu=32, memory=65536, timeout=3 * 3600)
-    .add_local_python_source("proof_text")
+    .add_local_python_source("proof_text", "scoring", "generation")
 )
 
 vllm_image = (
@@ -76,125 +58,56 @@ vllm_image = (
     .entrypoint([])
     .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
     .env({"VLLM_SERVER_DEV_MODE": "0", "HF_HOME": f"{CACHE_DIR}/hf"})
-    .add_local_python_source("proof_text")
+    .add_local_python_source("proof_text", "scoring", "generation")
 )
 
 with vllm_image.imports():
     from huggingface_hub import snapshot_download
-    from vllm import LLM, SamplingParams
-    from vllm.lora.request import LoRARequest
 
 
-def build_lean_file(problem: dict, proof: str) -> str:
-    # `_root_` keeps a namespace the proof text opens from redirecting the axiom check to another theorem.
-    return problem["header"] + problem["formal_statement"] + proof + f"\n\n#print axioms _root_.{problem['name']}\n"
-
-
-def read_verdict(returncode: int, output: str) -> tuple[bool, str]:
-    if returncode != 0:
-        return False, "lean error"
-    if "does not depend on any axioms" in output:
-        return True, "ok"
-    listed = re.search(r"depends on axioms:\s*\[(.*?)\]", output, flags=re.DOTALL)
-    if not listed:
-        return False, "no axiom report"
-    axioms = {name.strip() for name in listed.group(1).split(",") if name.strip()}
-    extra = sorted(axioms - ALLOWED_AXIOMS)
-    return (False, f"axioms: {', '.join(extra)}") if extra else (True, "ok")
-
-
-@app.function(image=lean_image, cpu=2, memory=8192, timeout=CHECK_TIMEOUT_SECONDS + 120, max_containers=32)
+@app.function(image=lean_image, cpu=2, memory=8192, timeout=scoring.CHECK_TIMEOUT_SECONDS + 120, max_containers=32)
 def check_proof(problem: dict, proof: str) -> dict:
-    with tempfile.NamedTemporaryFile("w", suffix=".lean", delete=False) as handle:
-        handle.write(build_lean_file(problem, proof))
-    try:
-        run = subprocess.run(
-            ["lake", "env", "lean", handle.name],
-            cwd=MATHLIB_DIR,
-            capture_output=True,
-            text=True,
-            timeout=CHECK_TIMEOUT_SECONDS,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return {"name": problem["name"], "passed": False, "reason": "timeout", "output": ""}
-    output = run.stdout + run.stderr
-    passed, reason = read_verdict(run.returncode, output)
-    return {"name": problem["name"], "passed": passed, "reason": reason, "output": output[-2000:]}
+    return scoring.check_proof(problem, proof)
+
+
+@app.function(image=lean_image, cpu=8, memory=16384, volumes={CACHE_DIR: cache}, timeout=3600)
+def archive_lean() -> int:
+    """Packs the image's Lean toolchain and built Mathlib into `lean/lean4-mathlib.tar.gz` on the Volume, with
+    paths from `/`, and returns the archive's size in bytes. `evaluate.py` unpacks it in the Halo image."""
+    archive = Path(CACHE_DIR) / "lean" / "lean4-mathlib.tar.gz"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["tar", "-czf", str(archive), "--exclude=.git", "-C", "/", "root/.elan", MATHLIB_DIR.lstrip("/")],
+        check=True,
+    )
+    cache.commit()
+    return archive.stat().st_size
 
 
 @app.function(image=vllm_image, gpu="H100", volumes={CACHE_DIR: cache}, timeout=2 * 3600)
 def generate(model: str, adapter: str, prompts: list[str], seeds: list[int]) -> list[list[str]]:
     """One completion per prompt for each seed, in the order of `seeds`; `adapter` is a path under the
     Volume or else a Hub ID, or empty for the base model."""
-    lora = {"enable_lora": True, "max_lora_rank": MAX_LORA_RANK} if adapter else {}
-    engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seeds[0], **lora)
-    request = None
-    if adapter:
-        on_volume = Path(CACHE_DIR) / adapter
-        request = LoRARequest("adapter", 1, str(on_volume) if on_volume.is_dir() else snapshot_download(adapter))
-    conversations = [[{"role": "user", "content": prompt}] for prompt in prompts]
-    completions = []
-    for seed in seeds:
-        sampling = SamplingParams(temperature=TEMPERATURE, top_p=TOP_P, max_tokens=MAX_PROOF_TOKENS, seed=seed)
-        completions.append(
-            [output.outputs[0].text for output in engine.chat(conversations, sampling, lora_request=request)]
-        )
-    return completions
-
-
-def load_problems(split: str, limit: int) -> list[dict]:
-    """The split's problems, or a fixed random `limit` of them when `limit` is positive."""
-    with urllib.request.urlopen(PROBLEMS_URL) as response:
-        rows = [json.loads(line) for line in response.read().decode().splitlines() if line.strip()]
-    problems = sorted((row for row in rows if row["split"] == split), key=lambda row: row["name"])
-    if not problems:
-        raise ValueError(f"split {split!r} holds no problem; the file has 'valid' and 'test'")
-    if limit > 0:
-        problems = random.Random(0).sample(problems, limit)
-    return problems
+    on_volume = Path(CACHE_DIR) / adapter
+    path = "" if not adapter else str(on_volume) if on_volume.is_dir() else snapshot_download(adapter)
+    return generation.generate_with_vllm(model, path, prompts, seeds)
 
 
 @app.local_entrypoint()
 def main(model: str, out: str, adapter: str = "", split: str = "test", seeds: str = "0,1,2", limit: int = 0) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     seed_list = [int(seed) for seed in seeds.split(",")]
-    problems = load_problems(split, limit)
-    prompts = [
-        build_prompt(problem["header"] + problem["informal_prefix"] + problem["formal_statement"])
-        for problem in problems
-    ]
-    completions = generate.remote(model, adapter, prompts, seed_list)
-    proofs = [
-        [extract_proof(text, problem["name"]) for text, problem in zip(row, problems, strict=True)]
-        for row in completions
-    ]
-    checks = [(problem, proof) for row in proofs for problem, proof in zip(problems, row, strict=True)]
-    verdicts = iter(list(check_proof.starmap(checks)))
-    runs = []
-    for seed, texts, seed_proofs in zip(seed_list, completions, proofs, strict=True):
-        rows = [
-            {**next(verdicts), "completion": text, "proof": proof}
-            for text, proof in zip(texts, seed_proofs, strict=True)
-        ]
-        passed = sum(row["passed"] for row in rows)
-        runs.append({"seed": seed, "passed": passed, "pass_at_1": passed / len(problems), "rows": rows})
-        logger.info("seed %d: pass@1 %d/%d = %.4f", seed, passed, len(problems), passed / len(problems))
-    mean = sum(run["pass_at_1"] for run in runs) / len(runs)
-    report = {
-        "model": model,
-        "adapter": adapter,
-        "split": split,
-        "problems": len(problems),
-        "max_tokens": MAX_PROOF_TOKENS,
-        "temperature": TEMPERATURE,
-        "top_p": TOP_P,
-        "mean_pass_at_1": mean,
-        "runs": runs,
-    }
+    problems = scoring.load_problems(split, limit)
+    completions = generate.remote(model, adapter, scoring.build_prompts(problems), seed_list)
+    checks = scoring.extract_checks(problems, completions)
+    verdicts = list(check_proof.starmap(checks))
+    settings = {"model": model, "adapter": adapter, "split": split}
+    report = scoring.build_report(settings, seed_list, completions, checks, verdicts)
+    for run in report["runs"]:
+        logger.info("seed %d: pass@1 %d/%d = %.4f", run["seed"], run["passed"], len(problems), run["pass_at_1"])
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(report, indent=2, ensure_ascii=False))
-    logger.info("mean pass@1 %.4f over seeds %s (%s, %s) -> %s", mean, seeds, model, split, out)
+    logger.info("mean pass@1 %.4f over seeds %s (%s, %s) -> %s", report["mean_pass_at_1"], seeds, model, split, out)
 
 
 @app.local_entrypoint()

@@ -40,11 +40,14 @@ Mathlib 2f65ba7 accepts it within 300 s. The training seed is 42.
 
 The adapter is `ankounabe114/gemma-4-26b-a4b-lean4-lora` on HuggingFace and the training rows are the dataset
 `ankounabe114/lean-workbook-proofs-minif2f-filtered`. `run.command` scores the adapter on miniF2F test at
-seeds 0, 1 and 2; without `--adapter` it scores the base model. It needs 1 GPU, was measured on H100, and runs
-on Modal: the proofs are checked in a container with Lean and Mathlib, which the Halo image does not hold.
+seeds 0, 1 and 2; without `--adapter` it scores the base model. It needs 1 GPU and was measured on H100. It
+runs inside a Halo image: it unpacks a prebuilt Lean and Mathlib from HuggingFace (50 s in the Halo image),
+generates with vLLM in `halo:vllm-0.32.0-1.3.0`, or with transformers in the training image, and checks the
+proofs on the CPUs. It was run on 20 valid problems in each image. The reported scores come from the Modal
+runner, `competition/lean_eval/minif2f.py`, with the same prompts, sampling settings and checker.
 
 ```bash
-modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
 ```
 
 ## What it builds on

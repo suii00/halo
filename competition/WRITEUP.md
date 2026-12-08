@@ -1,6 +1,6 @@
 # Gemma 4 26B-A4B writes Lean 4 proofs
 
-Draft of the writeup for the Halo Competition, track `ft-gemma`. Team lead: @suii00
+Writeup for the WhiteCircle Halo competition, track `ft-gemma`. Team lead: @suii00
 
 ## What this is
 
@@ -56,7 +56,7 @@ Mean pass@1 over 3 sampling seeds, 244 problems per split. The numbers in bracke
 | Two epochs, submitted | 0.2500 (58, 63, 62) | 0.2322 (59, 55, 56) |
 
 On test, the base model proves 31 problems at one seed or more and the submitted adapter 83; at all three
-seeds, 11 and 31. (The one-epoch checkpoint also proves 83 at one seed or more, and 32 at all three.) With the
+seeds, 11 and 31. (The one-epoch checkpoint also proves 83 at one seed or more, and 32 at each seed.) With the
 base model 10, 9 and 13 answers at the three seeds fail on a forbidden axiom. With the adapter none do: its
 failures are Lean errors in the proof, and one timeout.
 
@@ -64,7 +64,23 @@ The second epoch added 13 proofs in 732 on valid and 1 on test. Its gain did not
 
 ## How to reproduce
 
-The commands run on Modal with one H100 and need a Modal account.
+Scoring runs inside a Halo image with one GPU and needs no other service. Without `--adapter` it scores the
+base model.
+
+```bash
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
+```
+
+On first use the script downloads a prebuilt Lean v4.9.0-rc1 and Mathlib from
+https://huggingface.co/datasets/ankounabe114/lean4-mathlib-minif2f-prebuilt and unpacks it: 12 s to download
+and 38 s to unpack in `halo:hopper-1.3.0`, with no rebuild and no restart. Mathlib's cache server no longer
+holds the 2024 commit, so the archive stands in for a build from source. The script generates with vLLM in
+`halo:vllm-0.32.0-1.3.0`, the engine the scores above were measured on. The training image holds no vLLM, and
+there it generates with transformers, which is slow: 458 s to load the model and write 20 completions.
+
+This script was run on 20 valid problems in each image (6, 9 and 6 proofs at three seeds with vLLM; 5 at one
+seed with transformers). The scores in the table come from the Modal runner, which shares the prompts, the
+sampling settings and the checker code, and ran the full splits:
 
 ```bash
 modal run competition/lean_eval/train.py --run epoch1
@@ -73,8 +89,7 @@ modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-
 modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out tuned.json
 ```
 
-`competition/lean_eval/training_data.py` rebuilds the training rows. The first eval builds Mathlib from source
-in its image, because the Mathlib cache no longer holds the 2024 commit.
+`competition/lean_eval/training_data.py` rebuilds the training rows.
 
 ## Third-party materials
 
@@ -90,7 +105,7 @@ in its image, because the Mathlib cache no longer holds the 2024 commit.
 
 Modal ran everything: both training runs on one H100, every generation job with vLLM on one H100, and the
 Lean checks in CPU containers (732 checks per eval). A Modal Volume holds the model weights, the training
-rows and the checkpoints. The whole project, trial runs and evals included, used $19.10 of Modal credits.
+rows and the checkpoints. The whole project, trial runs and evals included, used $21.40 of Modal credits.
 
 ## Limits
 
@@ -98,6 +113,8 @@ rows and the checkpoints. The whole project, trial runs and evals included, used
 - Whole-proof pass@1 with no search, no retries and no feedback from Lean.
 - The duplicate filter compares statements as text, so a reworded miniF2F problem would pass it.
 - The second epoch is a warm restart, which differs from an uninterrupted two-epoch run.
+- The Modal-free scoring script ran on 20 problems only. The full splits were scored through Modal.
+- Sampling is not bit-reproducible across runs: the same seeds on the same 20 problems gave 7, 7, 7 and 6, 9, 6.
 
 ## Agents
 
