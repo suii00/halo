@@ -9,29 +9,32 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: google/gemma-4-26B-A4B-it
 - Category (optimization tracks): not an optimization track
 - Reference row (optimization tracks): none
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Best-use tracks: modal
+- Team lead: @suii00
+- Branch of the public fork that holds the final code: work
 
 ## What changed and why
 
 Gemma 4 26B-A4B learns to write whole Lean 4 proofs. Halo SFT trains LoRA on the model's attention
-projections for one epoch on 29,681 proofs from Goedel-LM/Lean-workbook-proofs, on one H100. Proofs whose
-statement matches a miniF2F problem of either split, exactly or nearly, are left out of training. The eval
+projections for two epochs on 29,681 proofs from Goedel-LM/Lean-workbook-proofs, on one H100. Proofs whose
+statement matches a miniF2F problem of either split, exactly or nearly, are left out of training. The
+one-epoch and the two-epoch checkpoint were compared on miniF2F valid, and the two-epoch one scored higher
+there, so it is the one reported. The eval
 asks for one proof per miniF2F test problem and counts it only when Lean 4.9 with Mathlib accepts it on the
 kernel axioms alone. The recipe is `examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml`, and the
 data, training and eval code is in `competition/lean_eval/`.
 
 ## Result
 
-miniF2F test pass@1, as a fraction of 244 problems and the mean over 3 sampling seeds: 0.07924 for the base
-model, 0.23087 with the adapter. Both models get the same prompt, one completion per problem, temperature
+miniF2F test pass@1, as a fraction of 244 problems and the mean over 3 sampling seeds: 0.07923 for the base
+model, 0.23224 with the adapter. Both models get the same prompt, one completion per problem, temperature
 1.0, top_p 0.95 and max_tokens 4096, on vLLM 0.32.0 on one H100. A proof passes when Lean 4.9.0-rc1 with
 Mathlib 2f65ba7 accepts it within 300 s. The training seed is 42.
 
 - Sampling seed 0: 0.08197 base, 0.24180 with the adapter
-- Sampling seed 1: 0.08197 base, 0.23770 with the adapter
-- Sampling seed 2: 0.07378 base, 0.21311 with the adapter
+- Sampling seed 1: 0.08197 base, 0.22541 with the adapter
+- Sampling seed 2: 0.07377 base, 0.22951 with the adapter
+- The one-epoch checkpoint, not the one submitted: 0.24180, 0.23770 and 0.21311 at seeds 0, 1 and 2
 
 ## How to reproduce
 
@@ -41,16 +44,20 @@ H100. The commands as they ran:
 
 ```bash
 modal run competition/lean_eval/train.py --run epoch1
-modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch1/checkpoint-1447 --out results.json
+modal run competition/lean_eval/train.py --run epoch2 --resume checkpoints/epoch1/checkpoint-1447 --epochs 2
+modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch2/checkpoint-2894 --out results.json
 ```
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- Training proofs: [Goedel-LM/Lean-workbook-proofs](https://huggingface.co/datasets/Goedel-LM/Lean-workbook-proofs), revision b731852.
+- Eval problems: the miniF2F file of [DeepSeek-Prover-V1.5](https://github.com/deepseek-ai/DeepSeek-Prover-V1.5/blob/2c4ba9119eef74d0d611f494261b2c5bae98c69a/datasets/minif2f.jsonl).
+- Proof checker: [Mathlib](https://github.com/leanprover-community/mathlib4/tree/2f65ba7f1a9144b20c8e7358513548e317d26de1) at the commit DeepSeek-Prover-V1.5 pins, with Lean v4.9.0-rc1.
 
 ## Limits
 
-One training run of one epoch, and one checkpoint scored. The eval is whole-proof pass@1 with no search and
+One training run, and two checkpoints scored: on test they differ by one proof in 732, so the second epoch's
+gain on valid did not carry over. The second epoch is a warm restart with a fresh optimizer. The eval is whole-proof pass@1 with no search and
 no retries. Of the training proofs, 50 sampled ones were checked in the eval's Lean environment (49 passed,
 1 timed out); the rest were not rechecked.
 

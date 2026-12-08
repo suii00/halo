@@ -1,7 +1,7 @@
 """Scores a model on miniF2F in Lean 4: one whole proof per problem, checked by Lean, reported as pass@1.
 
 Runs on Modal: `modal run competition/lean_eval/minif2f.py::main --model <hub id> --out <file>`, with
-`--adapter <path on the halo-lean Volume>` to score a LoRA checkpoint served beside that base.
+`--adapter <path on the halo-lean Volume, or a Hub ID>` to score a LoRA checkpoint served beside that base.
 Halo's vLLM image generates on one H100, loading the model once for every seed; each proof is checked in a
 container holding Lean and Mathlib at the commit DeepSeek-Prover-V1.5 pins, which the problems are written for.
 """
@@ -80,6 +80,7 @@ vllm_image = (
 )
 
 with vllm_image.imports():
+    from huggingface_hub import snapshot_download
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
 
@@ -125,10 +126,13 @@ def check_proof(problem: dict, proof: str) -> dict:
 @app.function(image=vllm_image, gpu="H100", volumes={CACHE_DIR: cache}, timeout=2 * 3600)
 def generate(model: str, adapter: str, prompts: list[str], seeds: list[int]) -> list[list[str]]:
     """One completion per prompt for each seed, in the order of `seeds`; `adapter` is a path under the
-    Volume, or empty for the base model."""
+    Volume or else a Hub ID, or empty for the base model."""
     lora = {"enable_lora": True, "max_lora_rank": MAX_LORA_RANK} if adapter else {}
     engine = LLM(model=model, max_model_len=MAX_MODEL_LENGTH, seed=seeds[0], **lora)
-    request = LoRARequest("adapter", 1, f"{CACHE_DIR}/{adapter}") if adapter else None
+    request = None
+    if adapter:
+        on_volume = Path(CACHE_DIR) / adapter
+        request = LoRARequest("adapter", 1, str(on_volume) if on_volume.is_dir() else snapshot_download(adapter))
     conversations = [[{"role": "user", "content": prompt}] for prompt in prompts]
     completions = []
     for seed in seeds:

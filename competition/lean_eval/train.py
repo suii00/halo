@@ -1,4 +1,5 @@
 """Trains the Lean proof adapter with Halo on Modal: `modal run competition/lean_eval/train.py --run <name>`.
+`--resume <checkpoint on the Volume> --epochs 2` continues that checkpoint's run into a second epoch.
 
 The job runs `halo launch sft` on the recipe, on one H100, and keeps the checkpoints, the console log and
 the GPU memory samples on the `halo-lean` Volume under `checkpoints/<name>` and `logs/<name>`.
@@ -42,8 +43,9 @@ image = (
 
 
 @app.function(image=image, gpu="H100", volumes={ROOT: volume}, timeout=TIMEOUT_SECONDS)
-def train(run: str, max_steps: int) -> int:
-    """Runs the recipe and returns the trainer's exit code; `max_steps` of 0 keeps the recipe's one epoch."""
+def train(run: str, max_steps: int, resume: str, epochs: float) -> int:
+    """Runs the recipe and returns the trainer's exit code. `max_steps` and `epochs` of 0 keep the recipe's one
+    epoch; `resume` is a checkpoint under the Volume, whose weights, step and LR schedule the run continues."""
     output = Path(ROOT) / "checkpoints" / run
     # Halo refuses an output directory that already holds files, so the job's own logs sit beside it.
     logs = Path(ROOT) / "logs" / run
@@ -52,6 +54,10 @@ def train(run: str, max_steps: int) -> int:
     command = ["halo", "launch", "sft", "/recipes/lean.yaml", "-n", "1", f"--output_dir={output}"]
     if max_steps > 0:
         command += [f"--max_steps={max_steps}", f"--save_steps={max_steps}"]
+    if epochs > 0:
+        command.append(f"--num_train_epochs={epochs}")
+    if resume:
+        command.append(f"--resume_from_checkpoint={Path(ROOT) / resume}")
     with (logs / "gpu_memory_mib.csv").open("w") as samples, (logs / "console.log").open("w") as console:
         sampler = subprocess.Popen(
             [
@@ -72,7 +78,7 @@ def train(run: str, max_steps: int) -> int:
 
 
 @app.local_entrypoint()
-def main(run: str, max_steps: int = 0) -> None:
-    code = train.remote(run, max_steps)
+def main(run: str, max_steps: int = 0, resume: str = "", epochs: float = 0.0) -> None:
+    code = train.remote(run, max_steps, resume, epochs)
     if code != 0:
         raise SystemExit(f"the trainer exited with {code}; read logs/{run}/console.log on the halo-lean Volume")

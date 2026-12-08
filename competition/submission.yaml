@@ -28,13 +28,13 @@ track: "ft-gemma"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks: ["modal"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
 title: "Gemma 4 26B-A4B writes Lean 4 proofs: LoRA SFT on Lean Workbook proofs, scored by Lean on miniF2F"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "LoRA on the attention projections of google/gemma-4-26B-A4B-it, trained with Halo SFT for one epoch on 29,681 Lean 4 proofs from Goedel-LM/Lean-workbook-proofs. Proofs whose statement matches a miniF2F problem of either split, exactly or nearly, are left out of training. The eval asks for one whole proof per miniF2F test problem and counts it only when Lean 4.9 with Mathlib accepts it on the kernel axioms alone. The recipe is examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml; the data, training and eval code is in competition/lean_eval/."
+description: "LoRA on the attention projections of google/gemma-4-26B-A4B-it, trained with Halo SFT for two epochs on 29,681 Lean 4 proofs from Goedel-LM/Lean-workbook-proofs. Proofs whose statement matches a miniF2F problem of either split, exactly or nearly, are left out of training. The one-epoch and the two-epoch checkpoint were compared on miniF2F valid, and the two-epoch one, which scored higher there, is the one reported. The eval asks for one whole proof per miniF2F test problem and counts it only when Lean 4.9 with Mathlib accepts it on the kernel axioms alone. The recipe is examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml; the data, training and eval code is in competition/lean_eval/."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -70,19 +70,22 @@ run:
 result:
   metric: "miniF2F test pass@1, mean over 3 sampling seeds"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "fraction of 244 problems"
-  baseline: 0.07924    # headline number WITHOUT your change (base commit, or the base model)
-  value: 0.23087       # the same WITH it
+  baseline: 0.07923    # headline number WITHOUT your change (base commit, or the base model)
+  value: 0.23224       # the same WITH it
   repeats: 3     # how many times you measured each side. At least 3.
   seed: 42
-  conditions: "One completion per problem at sampling seeds 0, 1 and 2; temperature 1.0, top_p 0.95, max_tokens 4096; the same prompt for both models; vLLM 0.32.0 on one H100; a proof passes when Lean 4.9.0-rc1 with Mathlib 2f65ba7 accepts it within 300 s and the theorem depends on propext, Classical.choice and Quot.sound alone. result.seed is the training seed."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "One completion per problem at sampling seeds 0, 1 and 2; temperature 1.0, top_p 0.95, max_tokens 4096; the same prompt for both models; vLLM 0.32.0 on one H100; a proof passes when Lean 4.9.0-rc1 with Mathlib 2f65ba7 accepts it within 300 s and the theorem depends on propext, Classical.choice and Quot.sound alone. result.seed is the training seed. The checkpoint was chosen on miniF2F valid, not on test."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
     - {label: "sampling seed 0", baseline: 0.08197, value: 0.24180}
-    - {label: "sampling seed 1", baseline: 0.08197, value: 0.23770}
-    - {label: "sampling seed 2", baseline: 0.07378, value: 0.21311}
+    - {label: "sampling seed 1", baseline: 0.08197, value: 0.22541}
+    - {label: "sampling seed 2", baseline: 0.07377, value: 0.22951}
+    - {label: "one-epoch checkpoint (not the one submitted), sampling seed 0", baseline: 0.08197, value: 0.24180}
+    - {label: "one-epoch checkpoint (not the one submitted), sampling seed 1", baseline: 0.08197, value: 0.23770}
+    - {label: "one-epoch checkpoint (not the one submitted), sampling seed 2", baseline: 0.07377, value: 0.21311}
   # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -109,11 +112,11 @@ finetune:
   checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "examples/sft/gemma4/gemma4-26b-a4b-lean-workbook-lora.yaml"            # path of the Halo config you trained with
-  command: "modal run competition/lean_eval/train.py --run epoch1"           # the training command you ran. Its seed goes in result.seed.
+  command: "modal run competition/lean_eval/train.py --run epoch1 && modal run competition/lean_eval/train.py --run epoch2 --resume checkpoints/epoch1/checkpoint-1447 --epochs 2"           # the training command you ran. Its seed goes in result.seed.
   dataset: ""           # where your FULL training dataset is, on HuggingFace
   dataset_code: "competition/lean_eval/training_data.py"      # path of the code that generated it
   generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: "modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch1/checkpoint-1447 --out results.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_command: "modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-it --adapter checkpoints/epoch2/checkpoint-2894 --out results.json"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "https://raw.githubusercontent.com/deepseek-ai/DeepSeek-Prover-V1.5/2c4ba9119eef74d0d611f494261b2c5bae98c69a/datasets/minif2f.jsonl"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
@@ -124,7 +127,7 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: ""          # which partner platforms you used, and for what
+  used: "Modal: the LoRA training (halo launch sft on one H100), the miniF2F generation with Halo's vLLM image on one H100, and every Lean proof check in CPU containers. A Modal Volume holds the model weights, the training rows and the checkpoints."          # which partner platforms you used, and for what
   url: ""           # where to look at what you built, for example a demo
   video: ""
 
@@ -153,7 +156,7 @@ final_review: false
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
+builds_on: ["https://huggingface.co/datasets/Goedel-LM/Lean-workbook-proofs (training proofs, revision b731852af8d8ab11498fda27bce9020738c01c59)", "https://github.com/deepseek-ai/DeepSeek-Prover-V1.5/blob/2c4ba9119eef74d0d611f494261b2c5bae98c69a/datasets/minif2f.jsonl (miniF2F problems in Lean 4, the eval set)", "https://github.com/leanprover-community/mathlib4/tree/2f65ba7f1a9144b20c8e7358513548e317d26de1 (Mathlib at the commit DeepSeek-Prover-V1.5 pins, with Lean v4.9.0-rc1: the proof checker)"]       # anyone else's published work you reused. You only get credit for what you add on top.
 writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
@@ -161,8 +164,8 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # a "Platforms used" section.
 artifacts: ["competition/lean_eval/results"]       # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: "One training run of one epoch; one checkpoint scored. The eval is whole-proof pass@1 with no search and no retries. The training and eval commands run on Modal and read a Modal Volume, so they do not yet run from a clean checkout: run.command, finetune.checkpoint and finetune.dataset stay empty until the adapter and the dataset are on HuggingFace. Of the training proofs, 50 sampled ones were checked in the eval's Lean environment (49 passed, 1 timed out); the rest were not rechecked."     # free form: where it does not help, what it costs, what you did not test
+notes: "Checkpoint choice, on miniF2F valid (244 problems, sampling seeds 0, 1, 2, the same eval settings): mean pass@1 0.23224 after one epoch (58, 56 and 56 proofs) and 0.25000 after two (58, 63 and 62). On test the two checkpoints score 0.23087 and 0.23224. The second epoch continues the first run from its last checkpoint with a fresh optimizer: the checkpoint holds the adapter and the LR schedule, not the optimizer state, so the learning rate follows the two-epoch cosine from 5e-5 down. The base model was not scored on valid."           # free form: anything else the judges should know
+limitations: "One training run; two checkpoints scored, and on test they differ by one proof in 732, so the second epoch's gain on valid did not carry over. The second epoch is a warm restart, not an uninterrupted two-epoch run. The eval is whole-proof pass@1 with no search and no retries. The training and eval commands run on Modal and read a Modal Volume, so they do not yet run from a clean checkout: run.command, finetune.checkpoint and finetune.dataset stay empty until the adapter and the dataset are on HuggingFace. Of the training proofs, 50 sampled ones were checked in the eval's Lean environment (49 passed, 1 timed out); the rest were not rechecked."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
