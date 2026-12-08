@@ -96,7 +96,9 @@ modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-
 - Model: `google/gemma-4-26B-A4B-it`, revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, Apache-2.0.
 - Training proofs: `Goedel-LM/Lean-workbook-proofs`, revision `b731852af8d8ab11498fda27bce9020738c01c59`. Its
   card states no license. Its authors release it through the Goedel-Prover repository, which is MIT, and the
-  statements come from Lean Workbook, which is Apache-2.0. The filtered rows are published as MIT.
+  statements come from Lean Workbook, which is Apache-2.0. The filtered rows, with their chat wrapping, are
+  published under Apache-2.0; the source proofs keep the MIT notice of their authors' repository, and the
+  dataset card credits the source.
 - Eval problems: the miniF2F file of DeepSeek-Prover-V1.5, commit `2c4ba9119eef74d0d611f494261b2c5bae98c69a`.
 - Checker: Lean v4.9.0-rc1 and Mathlib at commit `2f65ba7f1a9144b20c8e7358513548e317d26de1`.
 - Serving: vLLM 0.32.0 in Halo's image `halo:vllm-0.32.0-1.3.0`. Training: `halo:hopper-1.3.0`.
@@ -105,7 +107,9 @@ modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-
 
 Modal ran everything: both training runs on one H100, every generation job with vLLM on one H100, and the
 Lean checks in CPU containers (732 checks per eval). A Modal Volume holds the model weights, the training
-rows and the checkpoints. The whole project, trial runs and evals included, used $21.40 of Modal credits.
+rows and the checkpoints. The whole project, trial runs and evals included, cost $21.24 at Modal's metered
+rates: $21.04 came out of Modal credits, and $0.20 of storage and network egress fell under Modal's free
+allowances.
 
 ## Limits
 
