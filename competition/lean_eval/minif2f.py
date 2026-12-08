@@ -14,6 +14,7 @@ from pathlib import Path
 import generation
 import modal
 import scoring
+import selfcheck as known_cases
 from scoring import LEAN_TOOLCHAIN, MATHLIB_COMMIT, MATHLIB_DIR
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ lean_image = (
         f" && git fetch -q --depth 1 origin {MATHLIB_COMMIT} && git checkout -q FETCH_HEAD",
     )
     .run_function(build_mathlib, cpu=32, memory=65536, timeout=3 * 3600)
-    .add_local_python_source("proof_text", "scoring", "generation")
+    .add_local_python_source("proof_text", "scoring", "generation", "selfcheck")
 )
 
 vllm_image = (
@@ -58,7 +59,7 @@ vllm_image = (
     .entrypoint([])
     .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
     .env({"VLLM_SERVER_DEV_MODE": "0", "HF_HOME": f"{CACHE_DIR}/hf"})
-    .add_local_python_source("proof_text", "scoring", "generation")
+    .add_local_python_source("proof_text", "scoring", "generation", "selfcheck")
 )
 
 with vllm_image.imports():
@@ -114,26 +115,4 @@ def main(model: str, out: str, adapter: str = "", split: str = "test", seeds: st
 def selfcheck() -> None:
     """Runs the checker on proofs whose verdict is known, and raises when one comes out wrong."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    header = (
-        "import Mathlib\nimport Aesop\n\nset_option maxHeartbeats 0\n\nopen BigOperators Real Nat Topology Rat\n\n"
-    )
-    problem = {
-        "name": "halo_selfcheck",
-        "header": header,
-        "formal_statement": "theorem halo_selfcheck (a b : ℕ) : a + b = b + a := by\n",
-    }
-    cases = {
-        "correct": ("  omega\n", True),
-        "wrong": ("  rfl\n", False),
-        "sorry": ("  sorry\n", False),
-        "native_decide": ("  have : (2 : ℕ) + 2 = 4 := by native_decide\n  omega\n", False),
-        "shadowed": ("  sorry\n\nnamespace Shadow\ntheorem halo_selfcheck : True := trivial\n", False),
-    }
-    verdicts = list(check_proof.starmap((problem, proof) for proof, _ in cases.values()))
-    wrong = []
-    for (label, (_, expected)), verdict in zip(cases.items(), verdicts, strict=True):
-        logger.info("%s: passed=%s (%s), expected %s", label, verdict["passed"], verdict["reason"], expected)
-        if verdict["passed"] != expected:
-            wrong.append(label)
-    if wrong:
-        raise SystemExit(f"checker gave the wrong verdict on: {', '.join(wrong)}")
+    known_cases.validate_verdicts(list(check_proof.starmap(known_cases.build_checks())))

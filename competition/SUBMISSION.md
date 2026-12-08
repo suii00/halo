@@ -43,12 +43,18 @@ The adapter is `ankounabe114/gemma-4-26b-a4b-lean4-lora` on HuggingFace and the 
 seeds 0, 1 and 2; without `--adapter` it scores the base model. It needs 1 GPU and was measured on H100. It
 runs inside a Halo image: it unpacks a prebuilt Lean and Mathlib from HuggingFace (50 s in the Halo image),
 generates with vLLM in `halo:vllm-0.32.0-1.3.0`, or with transformers in the training image, and checks the
-proofs on the CPUs. It was run on 20 valid problems in each image. The reported scores come from the Modal
-runner, `competition/lean_eval/minif2f.py`, with the same prompts, sampling settings and checker.
+proofs on the CPUs. It was run on 20 valid problems in each image, and both commands below on 5 valid
+problems at one seed in the vLLM image. The reported scores come from the Modal runner,
+`competition/lean_eval/minif2f.py`, with the same prompts, sampling settings and checker. The first command
+scores the base model, the second the adapter:
 
 ```bash
-python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --out base.json
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out tuned.json
 ```
+
+`competition/lean_eval/Dockerfile.checker` builds the checker alone, Lean v4.9.0-rc1 with Mathlib `2f65ba7`,
+as a Docker image that runs a five-case self-check and checks the proofs of a result file again.
 
 ## What it builds on
 

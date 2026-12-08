@@ -64,11 +64,12 @@ The second epoch added 13 proofs in 732 on valid and 1 on test. Its gain did not
 
 ## How to reproduce
 
-Scoring runs inside a Halo image with one GPU and needs no other service. Without `--adapter` it scores the
-base model.
+Scoring is one script. It runs inside a Halo image with one GPU and needs no other service. The first
+command scores the base model and the second the adapter:
 
 ```bash
-python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out results.json
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --out base.json
+python3 competition/lean_eval/evaluate.py --model google/gemma-4-26B-A4B-it --adapter ankounabe114/gemma-4-26b-a4b-lean4-lora --out tuned.json
 ```
 
 On first use the script downloads a prebuilt Lean v4.9.0-rc1 and Mathlib from
@@ -79,7 +80,9 @@ holds the 2024 commit, so the archive stands in for a build from source. The scr
 there it generates with transformers, which is slow: 458 s to load the model and write 20 completions.
 
 This script was run on 20 valid problems in each image (6, 9 and 6 proofs at three seeds with vLLM; 5 at one
-seed with transformers). The scores in the table come from the Modal runner, which shares the prompts, the
+seed with transformers). Both commands above were also run in the vLLM image on 5 valid problems at seed 0
+(`--split valid --limit 5 --seeds 0`): the base model proved 0 of them and the adapter 1. The scores in the
+table come from the Modal runner, which shares the prompts, the
 sampling settings and the checker code, and ran the full splits:
 
 ```bash
@@ -90,6 +93,24 @@ modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-
 ```
 
 `competition/lean_eval/training_data.py` rebuilds the training rows.
+
+The checker also builds as a Docker image of its own, for checking proofs with no GPU and no Halo image.
+`competition/lean_eval/Dockerfile.checker` pins Lean v4.9.0-rc1 and Mathlib `2f65ba7` by unpacking the same
+archive at a fixed revision and checking its SHA-256. The path above, which needs no Docker, stays as it is.
+
+```bash
+cd competition/lean_eval
+docker build --platform linux/amd64 -f Dockerfile.checker -t lean-minif2f-checker .
+docker run --rm --platform linux/amd64 lean-minif2f-checker
+docker run --rm --platform linux/amd64 -v "$PWD/results:/results:ro" lean-minif2f-checker python3 recheck.py --results /results/lora-epoch2-test.json --out /tmp/recheck.json
+```
+
+The second command runs five proofs whose verdict is known: a correct one, a wrong one, one with `sorry`, one
+with `native_decide`, and one that hides `sorry` behind a second theorem of the same name. The third checks
+the proofs of a result file again. On an Apple Silicon laptop, where Docker emulates amd64, the build took
+3 min 45 s and the five cases 3 s (14 s with container start). Checking the first 20 rows of each seed of the
+test result again took 96 s and gave every one of the 60 verdicts the file records. The image was not built
+on an x86 host, and the whole result file was not checked again in it.
 
 ## Third-party materials
 
@@ -107,9 +128,10 @@ modal run competition/lean_eval/minif2f.py::main --model google/gemma-4-26B-A4B-
 
 Modal ran everything: both training runs on one H100, every generation job with vLLM on one H100, and the
 Lean checks in CPU containers (732 checks per eval). A Modal Volume holds the model weights, the training
-rows and the checkpoints. The whole project, trial runs and evals included, cost $21.24 at Modal's metered
-rates: $21.04 came out of Modal credits, and $0.20 of storage and network egress fell under Modal's free
-allowances.
+rows and the checkpoints. The whole project, trial runs and evals included, cost about $22.40 at Modal's
+metered rates: about $22.20 came out of Modal credits, and $0.20 of storage and network egress fell under
+Modal's free allowances. Modal revises its billing summary for some minutes after a run, so the figures are
+rounded to ten cents.
 
 ## Limits
 

@@ -1,0 +1,21 @@
+# The proof checker alone: Lean v4.9.0-rc1 with Mathlib built at commit 2f65ba7f1a9144b20c8e7358513548e317d26de1,
+# unpacked from the prebuilt archive at a pinned revision. linux/amd64 only. Build from this folder:
+#   docker build --platform linux/amd64 -f Dockerfile.checker -t lean-minif2f-checker .
+FROM python:3.12-slim
+
+ARG LEAN_ARCHIVE_URL=https://huggingface.co/datasets/ankounabe114/lean4-mathlib-minif2f-prebuilt/resolve/ca770a07a2a41ace95f555138fac5e7ab1fd848c/lean4-mathlib.tar.gz
+ARG LEAN_ARCHIVE_SHA256=3aeff1539bc61fcc6bedd0c5921830e5d95e7f97de0d3da5b537d91f20c90c6b
+
+# The archive holds /root/.elan and /lean/mathlib4, the paths Mathlib was built at.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL "$LEAN_ARCHIVE_URL" -o /tmp/lean.tar.gz \
+    && echo "$LEAN_ARCHIVE_SHA256  /tmp/lean.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/lean.tar.gz -C / \
+    && rm /tmp/lean.tar.gz
+
+ENV PATH=/root/.elan/bin:$PATH
+WORKDIR /lean_eval
+COPY proof_text.py scoring.py selfcheck.py recheck.py ./
+CMD ["python3", "selfcheck.py"]
