@@ -119,6 +119,8 @@ allowances.
 - The second epoch is a warm restart, which differs from an uninterrupted two-epoch run.
 - The Modal-free scoring script ran on 20 problems only. The full splits were scored through Modal.
 - Sampling is not bit-reproducible across runs: the same seeds on the same 20 problems gave 7, 7, 7 and 6, 9, 6.
+- The checker is the 2024 Lean and Mathlib that earlier provers report on, chosen so the numbers compare with
+  theirs. Nothing was scored on a current Mathlib, and moving to it is future work.
 
 ## Agents
 
